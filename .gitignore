@@ -1,0 +1,19 @@
+# Your own settings, boards and pictures: these describe your work and stay on your computer.
+office.config.json
+office.*.config.json
+!office.config.example.json
+boards/*
+!boards/example.json
+shots/
+local/
+
+# T3 Code's own screen, copied from the app installed here. It is not this project's code.
+frontend/
+
+# Built browser add-ons
+extension/
+*-extension/
+
+__pycache__/
+*.pyc
+*.bak

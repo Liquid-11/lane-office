@@ -1,0 +1,28 @@
+{
+  "date": "2026-01-31",
+  "title": "Beta week",
+  "note": "A short note for the wall, for example: lanes 03 and 05 run first today.",
+  "agenda": [
+    {
+      "lane": 3,
+      "text": "Checkout: rounding on the payment page"
+    },
+    {
+      "lane": 5,
+      "text": "Order history"
+    },
+    {
+      "text": "Decide the wording of the help pages",
+      "done": true
+    }
+  ],
+  "achieved": [
+    {
+      "text": "Sign-in screens combined and checked"
+    },
+    {
+      "text": "Search is live on the catalogue",
+      "at": "2026-01-31T10:20:00Z"
+    }
+  ]
+}

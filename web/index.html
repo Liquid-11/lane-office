@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lane office</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --panel: #ffffff; --panel-2: #f6f7f9; --border: rgba(17,24,39,.12); --text: #111827; --muted: #6b7280;
+    --shadow: 0 1px 2px rgba(17,24,39,.05), 0 10px 28px rgba(17,24,39,.09);
+    --working: #3b82f6; --needs: #f59e0b; --cut: #ef4444; --done: #22c55e; --waiting: #14b8a6; --idle: #94a3b8;
+    --needs-bg: #fffbeb; --needs-text: #92400e; --cut-bg: #fef2f2; --cut-text: #991b1b;
+  }
+  html[data-theme="dark"] {
+    --bg: #0e1014; --panel: #171a21; --panel-2: #1e222b; --border: rgba(255,255,255,.12); --text: #f3f4f6; --muted: #9ca3af;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.5);
+    --needs-bg: #2a2008; --needs-text: #fcd34d; --cut-bg: #2c1113; --cut-text: #fca5a5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+               font: 13px/1.35 "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+               font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  button { font: inherit; color: inherit; }
+
+  .top { position: absolute; top: 0; left: 0; right: 0; height: 48px; display: flex; align-items: center; gap: 14px; padding: 0 12px 0 14px;
+         background: var(--panel); border-bottom: 1px solid var(--border); white-space: nowrap; overflow: hidden; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; letter-spacing: -.01em; }
+  .brand svg { color: var(--muted); }
+  .stats { display: flex; align-items: stretch; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .stat { display: flex; align-items: center; gap: 7px; padding: 5px 11px; color: var(--muted); border-left: 1px solid var(--border); }
+  .stat:first-child { border-left: 0; }
+  .stat b { color: var(--text); font-weight: 600; font-size: 14px; }
+  .stat.alert { background: var(--needs-bg); color: var(--needs-text); }
+  .stat.alert b { color: var(--needs-text); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--idle); }
+  .meta { color: var(--muted); }
+  .grow { flex: 1; }
+  .btn { height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); cursor: pointer; }
+  .btn:hover { background: var(--panel-2); }
+  .btn.primary { background: var(--text); color: var(--panel); border-color: var(--text); }
+  .btn[aria-pressed="true"] { background: var(--panel-2); }
+
+  .alerts { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+  .alert-box { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 12px; border-radius: 9px; border: 1px solid var(--border);
+               background: var(--panel); box-shadow: var(--shadow); font-weight: 500; }
+  .alert-box.needs { background: var(--needs-bg); color: var(--needs-text); border-color: color-mix(in srgb, var(--needs) 45%, transparent); }
+  .alert-box.limit { background: var(--cut-bg); color: var(--cut-text); border-color: color-mix(in srgb, var(--cut) 40%, transparent); padding-right: 12px; }
+  .alert-box .btn { height: 26px; background: transparent; border-color: currentColor; }
+
+  .panel { position: absolute; top: 60px; bottom: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+           display: none; flex-direction: column; overflow: hidden; }
+  .panel.open { display: flex; }
+  .roster { left: 12px; width: min(292px, calc(100% - 24px)); }
+  .panel-head { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px 10px; border-bottom: 1px solid var(--border); }
+  .panel-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .panel-head span { color: var(--muted); font-size: 12px; }
+  .rows { list-style: none; margin: 0; padding: 4px 0 8px; overflow: auto; flex: 1; scrollbar-width: thin; }
+  .group { padding: 10px 14px 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .row { display: grid; grid-template-columns: 8px 1fr; column-gap: 10px; padding: 7px 14px; cursor: pointer; border-left: 2px solid transparent; }
+  .row:hover { background: var(--panel-2); }
+  .row.selected { background: var(--panel-2); border-left-color: var(--text); }
+  .row .dot { margin-top: 5px; }
+  .row .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .num { color: var(--muted); margin-right: 5px; }
+  .row .what { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row.s-needs_you .what { color: var(--needs-text); font-weight: 500; }
+  .row .now { margin-top: 3px; padding-left: 8px; border-left: 2px solid color-mix(in srgb, var(--working) 55%, transparent); font-size: 12px; line-height: 1.35;
+              display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+  .tags:empty { display: none; }
+  .tag { font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--border); color: var(--muted); }
+  .tag.ok { color: var(--done); border-color: color-mix(in srgb, var(--done) 40%, transparent); }
+  .tag.wait { color: var(--waiting); border-color: color-mix(in srgb, var(--waiting) 45%, transparent); }
+  .tag.warn { color: var(--needs-text); border-color: color-mix(in srgb, var(--needs) 45%, transparent); }
+
+  .sheet { right: 12px; width: min(324px, calc(100% - 24px)); padding: 16px; gap: 14px; }
+  .sheet .head { display: flex; gap: 11px; align-items: center; }
+  .sheet .avatar { width: 38px; height: 38px; flex: none; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 13px; border-radius: 50%; }
+  .sheet h2 { margin: 0; font-size: 16px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
+  .sheet .sub { color: var(--muted); font-size: 12px; }
+  .sheet .x { margin-left: auto; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 7px; background: none; cursor: pointer; font-size: 15px; line-height: 1; flex: none; }
+  .sheet .x:hover { background: var(--panel-2); }
+  .sheet .status { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); font-weight: 600; }
+  .sheet .status .for { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--muted); }
+  .kicker { font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .sheet p { margin: 0; font-size: 13px; line-height: 1.45; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .tile b { display: block; font-size: 17px; font-weight: 600; line-height: 1.2; }
+  .tile span { font-size: 11.5px; color: var(--muted); }
+  .history { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; min-height: 0; scrollbar-width: thin; }
+  .history li { display: flex; gap: 9px; align-items: center; padding: 3px 0; }
+  .history time { color: var(--muted); font-size: 12px; width: 38px; flex: none; }
+  .history .dot { width: 6px; height: 6px; }
+  .sheet .open-thread { height: 36px; border-radius: 8px; border: 1px solid var(--text); background: var(--text); color: var(--panel); font-weight: 500; cursor: pointer; }
+  .sheet .open-thread:hover { opacity: .9; }
+
+  .steps { list-style: none; margin: 0; padding: 0; max-height: 132px; overflow: auto; scrollbar-width: thin; }
+  .step { display: grid; grid-template-columns: 14px 1fr; column-gap: 8px; padding: 2.5px 0; font-size: 12.5px; line-height: 1.35; }
+  .step .mark { width: 11px; height: 11px; margin-top: 3px; border-radius: 50%; border: 1.5px solid var(--idle); }
+  .step.now .mark { border-color: var(--working); background: var(--working); box-shadow: 0 0 0 3px color-mix(in srgb, var(--working) 22%, transparent); }
+  .step.now span { font-weight: 600; }
+  .step.done .mark { border-color: var(--done); background: var(--done); }
+  .step.done span { color: var(--muted); }
+  .kicker .count { float: right; letter-spacing: 0; text-transform: none; font-weight: 500; }
+
+  .boards { right: 12px; bottom: auto; max-height: calc(100% - 72px); width: min(332px, calc(100% - 24px)); background: transparent; border: 0; box-shadow: none; gap: 10px; overflow: visible; }
+  .board { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .board.agenda { flex: 0 1 auto; max-height: 52%; }
+  .board.done { flex: 0 1 auto; min-height: 0; }
+  .board .panel-head { padding: 11px 14px 9px; }
+  .board .panel-head h2 { display: flex; align-items: center; gap: 8px; }
+  .board .panel-head span { margin-left: auto; }
+  .pin { width: 8px; height: 8px; border-radius: 2px; background: var(--working); }
+  .board.done .pin { background: var(--done); }
+  .items { list-style: none; margin: 0; padding: 4px 0 6px; overflow: auto; scrollbar-width: thin; }
+  .item { display: grid; grid-template-columns: 14px 1fr auto; column-gap: 9px; padding: 7px 14px; align-items: start; }
+  .item.link { cursor: pointer; }
+  .item.link:hover { background: var(--panel-2); }
+  .item .mark { width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; border: 1.5px solid var(--idle); box-sizing: border-box; }
+  .item .mark[style] { border-color: transparent; }
+  .item.done .mark { border: 0; background: var(--done) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2.4 5.2l1.8 1.8 3.5-3.9' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/10px no-repeat; width: 12px; height: 12px; margin-top: 3px; margin-left: -1px; }
+  .item .t { font-weight: 500; line-height: 1.35; }
+  .item .num { color: var(--muted); margin-right: 6px; font-weight: 500; }
+  .item .s { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .item .s.s-needs_you { color: var(--needs-text); font-weight: 500; }
+  .item .s.s-cut_off { color: var(--cut-text); }
+  .item .s.s-working { color: var(--working); }
+  .item .d { font-size: 12px; color: var(--muted); line-height: 1.4; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .item time { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .item.step { padding-top: 4px; padding-bottom: 4px; }
+  .item.step .t { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+  .item.step .mark { background-color: color-mix(in srgb, var(--done) 55%, var(--panel)); }
+  .items .empty { padding: 10px 14px 12px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .bar { height: 3px; border-radius: 2px; background: var(--panel-2); margin-top: 6px; overflow: hidden; border: 0; }
+  .bar i { display: block; height: 100%; background: var(--working); border-radius: 2px; }
+  .meter { padding: 0 14px 11px; }
+  .meter .bar { height: 4px; margin: 0 0 5px; }
+  .meter .bar i { background: var(--done); }
+  .meter span { font-size: 11.5px; color: var(--muted); }
+
+  .hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font-size: 11.5px; color: var(--muted); white-space: nowrap; pointer-events: none; }
+  .down { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); display: none; max-width: min(520px, 80%); line-height: 1.5; padding: 12px 16px; border-radius: 9px; border: 1px solid var(--border);
+          background: var(--panel); box-shadow: var(--shadow); }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Floor plan of the lanes"></canvas>
+<header class="top" id="bar">
+  <div class="brand">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="11" height="8" rx="1.5"/><path d="M13.5 11v3"/><path d="M3 14h18"/><path d="M5 14v7"/><path d="M19 14v7"/><circle cx="4.5" cy="6.5" r="2"/><path d="M4.5 8.5V11"/></svg>
+    <span>Lane office</span>
+  </div>
+  <div class="stats">
+    <span class="stat" id="c-working"><i class="dot" style="background:var(--working)"></i><b>0</b>working</span>
+    <span class="stat" id="c-needs"><i class="dot" style="background:var(--needs)"></i><b>0</b>waiting for you</span>
+    <span class="stat" id="c-cut"><i class="dot" style="background:var(--cut)"></i><b>0</b>cut off</span>
+    <span class="stat" id="c-done"><i class="dot" style="background:var(--done)"></i><b>0</b>finished</span>
+  </div>
+  <span class="meta" id="c-timer" title="The 30-minute lane check-in"></span>
+  <span class="grow"></span>
+  <span class="meta" id="c-clock"></span>
+  <button class="btn" id="b-list" title="Show or hide the list of lanes">Lanes</button>
+  <button class="btn" id="b-boards" title="Show or hide the two boards: today's agenda and what is done so far">Boards</button>
+  <button class="btn" id="b-theme" title="Light or dark">Theme: auto</button>
+  <button class="btn" id="b-fit" title="Show the whole floor">Fit</button>
+  <button class="btn" id="b-full" title="Fill the whole screen (Esc to leave)">Full screen</button>
+  <button class="btn primary" id="b-back" style="display:none">Back to chat</button>
+</header>
+<div class="alerts" id="alerts"></div>
+<aside class="panel roster" id="roster">
+  <div class="panel-head"><h2>Lanes</h2><span id="r-count"></span></div>
+  <ul class="rows" id="r-list"></ul>
+</aside>
+<aside class="panel sheet" id="sheet" aria-live="polite">
+  <div class="head">
+    <div class="avatar" id="s-avatar"></div>
+    <div><h2 id="s-name"></h2><div class="sub" id="s-sub"></div></div>
+    <button class="x" id="s-x" aria-label="Close">×</button>
+  </div>
+  <div class="status" id="s-status"></div>
+  <div><div class="kicker">Job</div><p id="s-task"></p></div>
+  <div><div class="kicker">Right now</div><p id="s-now"></p></div>
+  <div id="s-said-box"><div class="kicker">Its last note</div><p id="s-said"></p></div>
+  <div id="s-todo-box"><div class="kicker">Its to-do list <span class="count" id="s-todo-count"></span></div><ul class="steps" id="s-todo"></ul></div>
+  <div class="tiles" id="s-tiles"></div>
+  <div class="kicker" style="margin-bottom:-8px">Latest activity</div>
+  <ul class="history" id="s-history"></ul>
+  <button class="open-thread" id="s-open">Open thread</button>
+</aside>
+<aside class="panel boards" id="boards">
+  <section class="board agenda">
+    <div class="panel-head"><h2><i class="pin"></i>Agenda for today</h2><span id="bd-agenda-count"></span></div>
+    <ul class="items" id="bd-agenda"></ul>
+  </section>
+  <section class="board done">
+    <div class="panel-head"><h2><i class="pin"></i>Achieved so far</h2><span id="bd-done-count"></span></div>
+    <div class="meter" id="bd-meter"><div class="bar"><i id="bd-meter-fill"></i></div><span id="bd-meter-text"></span></div>
+    <ul class="items" id="bd-done"></ul>
+  </section>
+</aside>
+<div class="hint" id="note">Click a lane for details · double-click opens its thread · drag to move · scroll to zoom</div>
+<div class="down" id="down">The office feed is not answering. It will retry by itself.</div>
+<script src="office.js"></script>
+</body>
+</html>

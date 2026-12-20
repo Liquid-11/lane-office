@@ -1,0 +1,11 @@
+[Unit]
+Description=Lane office: local, read-only office view of T3 Code threads
+
+[Service]
+ExecStart=@PYTHON@ @HERE@/server.py @CONFIG@
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

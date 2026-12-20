@@ -1,0 +1,20 @@
+{
+  "host": "127.0.0.1",
+  "port": 4517,
+  "database": "~/.t3/userdata/statev2.sqlite",
+  "manager": {
+    "titles": [
+      "Orchestrator"
+    ]
+  },
+  "hideTitles": [
+    "New thread"
+  ],
+  "origins": [],
+  "showText": true,
+  "board": "boards/today.json",
+  "repos": {},
+  "recentHours": 24,
+  "maxDesks": 24,
+  "projects": []
+}
